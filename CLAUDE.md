@@ -17,8 +17,7 @@ Stack: .NET 8 Web API + Next.js 16 (App Router) + PostgreSQL.
 | Recurso | URL |
 |---|---|
 | Frontend | https://ministock.marcosrios.dev (Vercel) |
-| API | https://api.ministock.marcosrios.dev |
-| API directa | Hetzner (server `portfolio-hel1-1`) puerto `:5010`, Docker |
+| API | https://api.ministock.marcosrios.dev (Docker detrás de Caddy HTTPS) |
 
 CI/CD: GitHub Actions (push → build → deploy). Estado: completo y deployado.
 
@@ -43,7 +42,7 @@ CI/CD: GitHub Actions (push → build → deploy). Estado: completo y deployado.
 - [x] **`DashboardService.GetSummaryAsync` hacía 4 round-trips separados a la DB** (3 de ellos sobre `Products` con el mismo filtro `IsActive`) — resuelto en `perf/dashboard-query-optimization` (2026-09-08). `IDashboardRepository.GetProductsSummaryAsync` combina total activo, valor de inventario y conteo de low-stock en un solo `SELECT` (`GroupBy(_ => true)` + agregados), quedando en 2 round-trips (Products + Categories). Verificado contra Postgres real vía `DashboardFlowTests`.
 - [x] **Sin índice en `StockMovements.CreatedAt`** (usado en el `ORDER BY` de todo listado de movimientos) — agregado en la misma rama/migración (`AddStockMovementCreatedAtIndex`).
 - Backup/restore de la base de producción — no implementado (documentado en `deploy/ROLLBACK.md` en vez de omitido). Bajo impacto mientras la DB sea solo datos de demo.
-- Monitoreo/APM más robusto (hoy solo `/health` básico) — pospuesto a propósito; Marcos está evaluando un tablero propio (salud/logs/deploys/backups de todo el portfolio) en vez de un servicio externo puntual — ver nota en `06-azure-pipeline/CLAUDE.md`.
+- Monitoreo/APM más robusto (además de `/health` básico y el tablero interno de monitoreo) — fuera de alcance actual de este repo.
 
 ### Gaps del diagnóstico 26-09-07 (revisión 2026-09-08)
 
@@ -78,7 +77,7 @@ Seguridad:
 - [x] **`Category.Name` sin índice único en DB** — la única protección contra duplicados era el chequeo `ExistsByNameAsync` en el servicio (race condition entre el chequeo y el `SaveChanges`). Se agregó `HasIndex(c => c.Name).IsUnique()` + migración. De paso, `ExistsByNameAsync` pasó a case-insensitive (`ILike` sin wildcards) para ser consistente con el chequeo de rename en `UpdateAsync`, que ya era case-insensitive.
 - [x] **`Category.DeactivateAsync` no chequeaba productos activos server-side** — el frontend deshabilitaba el botón de baja si `productCount > 0`, pero la API igual la permitía si se llamaba directo. Ahora el servicio la rechaza con `409 Conflict`.
 - [x] **`/auth/refresh` sin rate limiting** — `register` y `login` tenían `[EnableRateLimiting("auth")]`, `refresh` no. Emparejado.
-- Next.js 14 (~20 CVEs) y CSP con `unsafe-inline`/`unsafe-eval` — confirmados, quedan en Pendientes arriba (fuera de alcance de este pase).
+- [x] Next.js 14 (~20 CVEs) y CSP con `unsafe-inline`/`unsafe-eval` — resueltos en los pases `chore/nextjs-16-migration` y `fix/csp-nonces` (ver arriba).
 
 Performance (EF Core):
 - [x] **`CategoryRepository` cargaba toda la colección de `Products` solo para contar** (`.Include(c => c.Products)` en `GetByIdAsync`/`GetAllActiveAsync`/`GetPagedAsync`, usado únicamente para `category.Products.Count`). Reemplazado por `GetActiveProductCountAsync`/`GetActiveProductCountsAsync`, que proyectan el conteo en SQL sin traer las filas de producto — mismo patrón que ya usaba `DashboardRepository.GetStockByCategoryAsync`. De paso corrige que el conteo mostrado incluía productos inactivos (contradecía el tooltip "Tiene productos activos" del frontend).
