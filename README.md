@@ -2,10 +2,10 @@
 
 **Demo en vivo:** https://ministock.marcosrios.dev &nbsp;·&nbsp; **API:** https://api.ministock.marcosrios.dev
 
-> Sistema fullstack de inventario con autenticación JWT, CRUD completo y dashboard de métricas en tiempo real. Desarrollado como proyecto de portfolio para demostrar arquitectura production-ready en .NET 8 + Next.js 14.
+> Sistema fullstack de inventario production-ready con autenticación JWT, CRUD completo y dashboard de métricas en tiempo real, construido con .NET 8 (Clean Architecture) y Next.js 16 (React 19).
 
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com)
-[![Next.js](https://img.shields.io/badge/Next.js-14-000000)](https://nextjs.org)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000)](https://nextjs.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)](https://www.postgresql.org)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED)](https://www.docker.com)
 [![Tests](https://img.shields.io/badge/tests-135%20passed-brightgreen)](api/MiniStock.Tests/)
@@ -270,9 +270,9 @@ flowchart LR
 
 ## 3. Proyecto Frontend — `web/`
 
-### Next.js 14 App Router
+### Next.js 16 App Router
 
-Se usa el **App Router** (introducido en Next.js 13, estable en 14) en lugar del Pages Router porque:
+Se usa el **App Router** (Next.js 16 + React 19) en lugar del Pages Router porque:
 - Soporta React Server Components de forma nativa.
 - Los route groups `(app)/` permiten anidar layouts sin que el nombre del grupo aparezca en la URL.
 - Los Route Handlers (reemplazo de API Routes) son más flexibles para el proxy.
@@ -307,7 +307,7 @@ useEffect(() => {
 }, [router]);
 ```
 
-Se hace en el cliente (no en middleware de Next.js) como solución pragmática para este portfolio. Para producción, el approach correcto es `middleware.ts` server-side para evitar el flash de contenido protegido.
+Se hace en el cliente como solución pragmática para una SPA con JWT en cliente. Para esquemas con cookies `HttpOnly`, el approach recomendado es validar sesión server-side en el proxy/middleware para evitar el flash de contenido protegido.
 
 ---
 
@@ -730,8 +730,8 @@ Vulnerabilidades identificadas y estado de mitigación:
 | Comparación frágil de strings en controllers para decidir status code | Baja | ✅ Mitigado (`ErrorType` + `ResultExtensions`) |
 | Sin manejo de excepciones no controladas — riesgo de leak de stack trace en producción | Media | ✅ Mitigado (`GlobalExceptionHandler`) |
 | Sin security headers HTTP en el frontend | Media | ✅ Mitigado |
-| CSP con `'unsafe-inline'` + `'unsafe-eval'` en `script-src` — reduce bastante la protección XSS real del CSP | Media | ⚠️ Aceptado — arreglarlo bien requiere CSP con nonces + `middleware.ts` |
-| Next.js 14.2.35 con ~20 CVEs conocidos (varios medios/altos) + postcss con 2 altos | Media | ⚠️ Bump a Next 16 diferido a propósito (ver Pendientes) |
+| CSP con `'unsafe-inline'` + `'unsafe-eval'` en `script-src` — reduce la protección XSS real del CSP | Media | ✅ Mitigado (CSP con nonces por request en `src/proxy.ts`) |
+| Next.js 14 con CVEs conocidos en dependencias del frontend | Media | ✅ Mitigado (actualizado a Next.js 16.3.4 + React 19.2.8) |
 | JWT en localStorage (vulnerable a XSS) | Media | ⚠️ Aceptado — documentado en `auth.ts` |
 | Access token válido 60 min post-logout | Media | ⚠️ Trade-off inherente de JWT stateless |
 
@@ -753,10 +753,10 @@ Vulnerabilidades identificadas y estado de mitigación:
 
 **`GlobalExceptionHandler` — sin leak de detalles en producción:** cualquier excepción no controlada se loguea con Serilog y responde `500 ProblemDetails` genérico; el mensaje/stack trace de la excepción solo viaja al cliente cuando `ASPNETCORE_ENVIRONMENT=Development`.
 
-**Security headers en Next.js (`next.config.mjs`):** aplicados en todas las rutas:
+**Security headers en Next.js (`next.config.mjs` + `src/proxy.ts`):** aplicados en todas las rutas:
 - `X-Frame-Options: DENY` — previene clickjacking
 - `X-Content-Type-Options: nosniff` — previene MIME sniffing
-- `Content-Security-Policy` — restringe fuentes de scripts, estilos e imágenes a `'self'`
+- `Content-Security-Policy` — con **nonces generados por request** (`src/proxy.ts`) sin `unsafe-inline` ni `unsafe-eval` en scripts
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Permissions-Policy` — deshabilita acceso a cámara, micrófono y geolocalización
 
@@ -858,5 +858,5 @@ Los status codes `400`/`404`/`409`/`401` vienen siempre en formato `ProblemDetai
 
 ## Autor
 
-**Marcos Ríos** — Desarrollador Fullstack .NET / Next.js  
-[Portfolio](https://marcosrios.dev) · [LinkedIn](https://www.linkedin.com/in/marcos-sebasti%C3%A1n-r%C3%ADos-359b717/) · [GitHub](https://github.com/tech-marcos-rios)
+**Marcos Ríos** — Senior Backend Software Engineer  
+[Portfolio](https://marcosrios.dev) · [LinkedIn](https://www.linkedin.com/in/marcos-rios-dev/) · [GitHub](https://github.com/tech-marcos-rios)
